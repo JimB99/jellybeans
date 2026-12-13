@@ -1,0 +1,9 @@
+{
+  "name": "jellybeans",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test src/*.test.js",
+    "check": "node --test src/*.test.js"
+  }
+}

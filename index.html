@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Jellybeans</title>
+    <meta
+      name="description"
+      content="A bowl of jellybeans. One is poison. You are paid for every bean you eat."
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,700&family=Nunito:wght@600;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="top">
+        <div>
+          <p class="kicker">One of them is poison</p>
+          <h1>Jellybeans</h1>
+        </div>
+        <button type="button" class="ghost" id="open-settings">Settings</button>
+      </header>
+
+      <div class="stage" id="stage">
+        <div class="fly-layer" id="fly-layer" aria-hidden="true"></div>
+        <section class="scoreboard" aria-live="polite">
+          <p class="money" id="money">0€</p>
+          <p class="odds" id="odds">1 in 100</p>
+          <p class="best" id="best">Best —</p>
+        </section>
+
+        <div class="bowl-wrap">
+          <canvas
+            id="bowl"
+            width="800"
+            height="560"
+            role="img"
+            aria-label="Bowl of jellybeans. Click a bean to eat it."
+          ></canvas>
+        </div>
+        <p class="count-line" id="count-line" hidden></p>
+      </div>
+
+      <button type="button" class="walk" id="walk-away">Walk away with 0€</button>
+      <p class="footnote">A hypothetical game. Your best lives only in this browser.</p>
+    </div>
+
+    <dialog class="sheet" id="settings-dialog">
+      <form class="panel" id="settings-form">
+        <h2>Settings</h2>
+        <label>
+          Jellybeans
+          <input id="bean-count" type="number" min="1" max="1000000" inputmode="numeric" required />
+        </label>
+        <label>
+          Pay per bean (euros)
+          <input id="pay" type="number" min="1" max="1000000000" inputmode="numeric" required />
+        </label>
+        <p class="warn" id="reset-warning" hidden></p>
+        <div class="actions">
+          <button type="submit" class="primary" id="apply-settings">Pour a new bowl</button>
+          <button type="button" class="ghost" id="reset-defaults">Reset to defaults</button>
+          <button type="button" class="ghost" id="close-settings">Close</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="sheet" id="confirm-dialog">
+      <div class="panel">
+        <h2>Reset high score?</h2>
+        <p id="confirm-text"></p>
+        <div class="actions">
+          <button type="button" class="primary" id="confirm-ok">Reset score and pour</button>
+          <button type="button" class="ghost" id="confirm-cancel">Keep this bowl</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog class="sheet" id="end-dialog">
+      <div class="panel end-panel">
+        <h2 id="end-title"></h2>
+        <p class="end-money" id="end-money"></p>
+        <p id="end-detail"></p>
+        <div class="actions">
+          <button type="button" class="primary" id="pour-again">Pour another</button>
+        </div>
+      </div>
+    </dialog>
+
+    <script type="module" src="src/main.js"></script>
+  </body>
+</html>
