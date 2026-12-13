@@ -10,6 +10,7 @@ import {
   createRound,
   eat,
   formatBest,
+  formatGrouped,
   formatMoney,
   formatOdds,
   parseBeanCount,
@@ -55,6 +56,19 @@ describe("formatOdds", () => {
 
   it("shows 1 in 1 when one bean is left", () => {
     assert.equal(formatOdds(1), "1 in 1");
+  });
+
+  it("groups large remaining counts", () => {
+    assert.equal(formatOdds(1000), "1 in 1,000");
+  });
+});
+
+describe("formatGrouped", () => {
+  it("groups thousands for settings fields", () => {
+    assert.equal(formatGrouped(10000), "10,000");
+    assert.equal(formatGrouped(100), "100");
+    assert.equal(formatGrouped(1_000_000), "1,000,000");
+    assert.equal(formatGrouped(1_000_000_000), "1,000,000,000");
   });
 });
 
@@ -205,6 +219,7 @@ describe("settings", () => {
     assert.equal(parseBeanCount("-3"), MIN_BEAN_COUNT);
     assert.equal(parseBeanCount("1"), 1);
     assert.equal(parseBeanCount("100"), 100);
+    assert.equal(parseBeanCount("1,000,000"), 1_000_000);
     assert.equal(parseBeanCount("1000001"), MAX_BEAN_COUNT);
     assert.equal(parseBeanCount("abc"), null);
     assert.equal(parseBeanCount(""), null);
@@ -214,6 +229,7 @@ describe("settings", () => {
     assert.equal(parsePay("0"), MIN_PAY);
     assert.equal(parsePay("1"), 1);
     assert.equal(parsePay("10000"), 10000);
+    assert.equal(parsePay("10,000"), 10000);
     assert.equal(parsePay("1000000001"), MAX_PAY);
     assert.equal(parsePay("nope"), null);
   });

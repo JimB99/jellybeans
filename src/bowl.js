@@ -1,74 +1,99 @@
 export const BEAN_COLORS = [
-  "#e4454a",
-  "#ef7a1a",
-  "#f2c94c",
-  "#3caf66",
-  "#2b7de9",
-  "#7b4ecf",
-  "#f06292",
-  "#6d4c41",
-  "#f4efe6",
-  "#222222",
-  "#26c6da",
-  "#d4a017",
+  "#e23b48",
+  "#f15a24",
+  "#f0c033",
+  "#2fba62",
+  "#2a7def",
+  "#6b3cc9",
+  "#ef5d9a",
+  "#c81e3a",
+  "#8fd14f",
+  "#1cb8c9",
+  "#e6a817",
+  "#7a3e1d",
+  "#f6f0e4",
+  "#1c1c1c",
 ];
 
 export function bowlGeometry(width, height) {
   const cx = width / 2;
-  const cy = height * 0.5;
-  const rx = Math.min(width * 0.46, height * 0.46);
-  const ry = rx * 0.66;
-  return { cx, cy, rx, ry, width, height };
+  const peakY = height * 0.12;
+  const baseY = height * 0.8;
+  const baseRx = Math.min(width * 0.46, height * 0.5);
+  const baseRy = baseRx * 0.2;
+  return {
+    cx,
+    cy: (peakY + baseY) / 2,
+    rx: baseRx,
+    ry: (baseY - peakY) / 2 + baseRy,
+    peakY,
+    baseY,
+    baseRx,
+    baseRy,
+    width,
+    height,
+  };
 }
 
-function estimateRadius(count, bowl) {
-  const area = Math.PI * bowl.rx * bowl.ry * 0.58;
-  const r = Math.sqrt(area / (Math.max(count, 1) * Math.PI * 0.9));
-  const max = Math.min(bowl.rx, bowl.ry) * (count <= 3 ? 0.34 : 0.22);
+export function inMound(g, x, y) {
+  const top = g.peakY;
+  const bottom = g.baseY + g.baseRy * 0.85;
+  const t = (y - top) / Math.max(bottom - top, 1);
+  if (t < -0.02 || t > 1.02) return false;
+  const tt = Math.min(1, Math.max(0, t));
+  const localRx = g.baseRx * (0.07 + 0.93 * tt ** 0.55);
+  const dx = (x - g.cx) / Math.max(localRx, 1);
+  return dx * dx <= 1.06;
+}
+
+function estimateRadius(count, g) {
+  const area = g.baseRx * (g.baseY - g.peakY) * 0.72;
+  const r = Math.sqrt(area / (Math.max(count, 1) * 2.6));
+  const max = Math.min(g.baseRx, g.baseY - g.peakY) * (count <= 3 ? 0.28 : 0.12);
   return Math.min(Math.max(r, 5), max);
 }
 
-function insideMound(x, y, bowl) {
-  const dx = (x - bowl.cx) / (bowl.rx * 0.9);
-  const dy = (y - bowl.cy) / (bowl.ry * 0.9);
-  if (dx * dx + dy * dy > 1) return false;
-  const top = bowl.cy - bowl.ry * 0.72;
-  return y >= top;
-}
-
-function candidates(bowl, radius, random) {
+function candidates(g, radius, random) {
   const positions = [];
-  const v = radius * 1.48;
-  const h = radius * 1.68;
-  const top = bowl.cy - bowl.ry;
-  const bottom = bowl.cy + bowl.ry * 0.88;
-  const left = bowl.cx - bowl.rx;
-  const right = bowl.cx + bowl.rx;
+  const v = radius * 1.05;
+  const h = radius * 1.18;
+  const top = g.peakY + radius * 0.35;
+  const bottom = g.baseY + g.baseRy * 0.4;
   let row = 0;
-  for (let y = top + radius * 0.9; y <= bottom - radius * 0.2; y += v, row += 1) {
+  for (let y = top; y <= bottom; y += v, row += 1) {
+    const t = (y - g.peakY) / Math.max(g.baseY - g.peakY, 1);
+    const localRx = g.baseRx * (0.08 + 0.92 * Math.min(1, Math.max(0, t)) ** 0.55);
     const offset = (row % 2) * h * 0.5;
-    for (let x = left + radius; x <= right - radius; x += h) {
-      const px = x + offset + (random() - 0.5) * radius * 0.3;
-      const py = y + (random() - 0.5) * radius * 0.22;
-      if (insideMound(px, py, bowl)) {
-        positions.push({ x: px, y: py });
-      }
+    for (let x = g.cx - localRx; x <= g.cx + localRx; x += h) {
+      const px = x + offset + (random() - 0.5) * radius * 0.26;
+      const py = y + (random() - 0.5) * radius * 0.2;
+      if (inMound(g, px, py)) positions.push({ x: px, y: py });
     }
   }
   return positions;
 }
 
-function makeBean(id, pos, radius, random) {
-  const color = BEAN_COLORS[Math.floor(random() * BEAN_COLORS.length)];
+function pickPositions(positions, count) {
+  if (positions.length <= count) return positions;
+  return [...positions].sort((a, b) => b.y - a.y || a.x - b.x).slice(0, count);
+}
+
+function makeBean(id, pos, radius, random, g) {
+  const sizeJitter = 0.88 + random() * 0.22;
+  const t = (pos.y - g.peakY) / Math.max(g.baseY - g.peakY, 1);
+  const perspective = 0.86 + 0.22 * Math.min(1, Math.max(0, t));
+  const r = radius * sizeJitter * perspective;
   return {
     id,
     x: pos.x,
     y: pos.y,
-    rotation: (random() - 0.5) * 0.9,
-    color,
-    radius,
-    rx: radius * 1.18,
-    ry: radius * 0.78,
+    rotation: (random() - 0.5) * 1.2,
+    color: BEAN_COLORS[Math.floor(random() * BEAN_COLORS.length)],
+    radius: r,
+    rx: r * (1.18 + random() * 0.12),
+    ry: r * (0.74 + random() * 0.04),
+    bend: (random() - 0.5) * 0.16,
+    gloss: 0.58 + random() * 0.28,
   };
 }
 
@@ -85,31 +110,32 @@ export function createPile({ count, width, height, random = Math.random }) {
     const radius = estimateRadius(1, bowl);
     const bean = makeBean(
       1,
-      { x: bowl.cx, y: bowl.cy + bowl.ry * 0.08 },
+      { x: bowl.cx, y: bowl.baseY - bowl.baseRy * 0.15 },
       radius,
       random,
+      bowl,
     );
     return { bowl, beans: [bean], nextId: 2, radius };
   }
 
   let radius = estimateRadius(count, bowl);
   let positions = [];
-  for (let attempt = 0; attempt < 28; attempt += 1) {
+  for (let attempt = 0; attempt < 32; attempt += 1) {
     positions = candidates(bowl, radius, random);
-    if (positions.length >= count) break;
-    radius *= 0.88;
+    if (positions.length >= count && positions.length <= count * 1.18) break;
+    if (positions.length < count) radius *= 0.9;
+    else radius *= 1.06;
   }
   while (positions.length < count) {
-    const angle = random() * Math.PI * 2;
-    const dist = Math.sqrt(random()) * 0.82;
+    const t = 0.2 + random() * 0.75;
+    const localRx = bowl.baseRx * (0.08 + 0.92 * t ** 0.55);
     positions.push({
-      x: bowl.cx + Math.cos(angle) * bowl.rx * dist * 0.78,
-      y: bowl.cy + Math.sin(angle) * bowl.ry * dist * 0.7,
+      x: bowl.cx + (random() * 2 - 1) * localRx * 0.9,
+      y: bowl.peakY + t * (bowl.baseY - bowl.peakY),
     });
   }
-  positions.sort((a, b) => b.y - a.y || a.x - b.x);
-  const chosen = positions.slice(0, count);
-  const beans = sortBeans(chosen.map((pos, i) => makeBean(i + 1, pos, radius, random)));
+  const chosen = pickPositions(positions, count);
+  const beans = sortBeans(chosen.map((pos, i) => makeBean(i + 1, pos, radius, random, bowl)));
   return { bowl, beans, nextId: count + 1, radius };
 }
 
@@ -118,9 +144,14 @@ export function pointInBean(bean, x, y) {
   const dy = y - bean.y;
   const c = Math.cos(-bean.rotation);
   const s = Math.sin(-bean.rotation);
-  const lx = dx * c - dy * s;
+  let lx = dx * c - dy * s;
   const ly = dx * s + dy * c;
-  return (lx * lx) / (bean.rx * bean.rx) + (ly * ly) / (bean.ry * bean.ry) <= 1;
+  lx -= (bean.bend || 0) * ly;
+  const cap = bean.ry;
+  const body = Math.max(0, bean.rx - cap);
+  if (Math.abs(lx) <= body) return Math.abs(ly) <= cap;
+  const capX = lx > 0 ? body : -body;
+  return (lx - capX) ** 2 + ly ** 2 <= cap * cap;
 }
 
 export function hitTest(beans, x, y) {
@@ -141,11 +172,11 @@ export function addBeanToMound(pile, { random = Math.random } = {}) {
   const radius = pile.radius || pile.beans[0]?.radius || 10;
   let pos = null;
   for (let i = 0; i < 90; i += 1) {
-    const angle = random() * Math.PI * 2;
-    const dist = 0.2 + Math.sqrt(random()) * 0.65;
-    const x = pile.bowl.cx + Math.cos(angle) * pile.bowl.rx * dist * 0.72;
-    const y = pile.bowl.cy - pile.bowl.ry * 0.22 + Math.abs(Math.sin(angle)) * pile.bowl.ry * dist * 0.4;
-    if (!insideMound(x, y, pile.bowl)) continue;
+    const t = 0.12 + random() * 0.55;
+    const localRx = pile.bowl.baseRx * (0.08 + 0.92 * t ** 0.55);
+    const x = pile.bowl.cx + (random() * 2 - 1) * localRx * 0.82;
+    const y = pile.bowl.peakY + t * (pile.bowl.baseY - pile.bowl.peakY);
+    if (!inMound(pile.bowl, x, y)) continue;
     const tooClose = pile.beans.some((bean) => {
       const dx = bean.x - x;
       const dy = bean.y - y;
@@ -158,11 +189,11 @@ export function addBeanToMound(pile, { random = Math.random } = {}) {
   }
   if (!pos) {
     pos = {
-      x: pile.bowl.cx + (random() - 0.5) * pile.bowl.rx * 0.35,
-      y: pile.bowl.cy - pile.bowl.ry * 0.2,
+      x: pile.bowl.cx + (random() - 0.5) * pile.bowl.baseRx * 0.3,
+      y: pile.bowl.peakY + (pile.bowl.baseY - pile.bowl.peakY) * 0.28,
     };
   }
-  const bean = makeBean(pile.nextId, pos, radius, random);
+  const bean = makeBean(pile.nextId, pos, radius, random, pile.bowl);
   return {
     ...pile,
     beans: sortBeans([...pile.beans, bean]),
@@ -172,14 +203,14 @@ export function addBeanToMound(pile, { random = Math.random } = {}) {
 
 export function rescalePile(pile, width, height) {
   const nextBowl = bowlGeometry(width, height);
-  const sx = nextBowl.rx / pile.bowl.rx;
-  const sy = nextBowl.ry / pile.bowl.ry;
+  const sx = nextBowl.baseRx / pile.bowl.baseRx;
+  const sy = (nextBowl.baseY - nextBowl.peakY) / Math.max(pile.bowl.baseY - pile.bowl.peakY, 1);
   const scale = (sx + sy) / 2;
   const beans = sortBeans(
     pile.beans.map((bean) => ({
       ...bean,
       x: nextBowl.cx + (bean.x - pile.bowl.cx) * sx,
-      y: nextBowl.cy + (bean.y - pile.bowl.cy) * sy,
+      y: nextBowl.peakY + (bean.y - pile.bowl.peakY) * sy,
       radius: bean.radius * scale,
       rx: bean.rx * scale,
       ry: bean.ry * scale,
@@ -188,97 +219,117 @@ export function rescalePile(pile, width, height) {
   return { ...pile, bowl: nextBowl, beans, radius: pile.radius * scale };
 }
 
-function shade(hex, amount) {
+function hexToRgb(hex) {
   const n = Number.parseInt(hex.slice(1), 16);
-  const r = Math.min(255, Math.max(0, ((n >> 16) & 255) + amount));
-  const g = Math.min(255, Math.max(0, ((n >> 8) & 255) + amount));
-  const b = Math.min(255, Math.max(0, (n & 255) + amount));
-  return `rgb(${r} ${g} ${b})`;
+  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
 }
 
-function drawBean(ctx, bean, { lift = 0, dark = false } = {}) {
+function mix(hex, toward, t, alpha = 1) {
+  const a = hexToRgb(hex);
+  const b = hexToRgb(toward);
+  const r = Math.round(a.r + (b.r - a.r) * t);
+  const g = Math.round(a.g + (b.g - a.g) * t);
+  const bl = Math.round(a.b + (b.b - a.b) * t);
+  return `rgba(${r}, ${g}, ${bl}, ${alpha})`;
+}
+
+function jellybeanPath(ctx, rx, ry) {
+  ctx.beginPath();
+  ctx.moveTo(-rx, -ry * 0.06);
+  ctx.bezierCurveTo(-rx * 1.04, -ry * 0.78, -rx * 0.42, -ry * 1.04, rx * 0.1, -ry * 0.96);
+  ctx.bezierCurveTo(rx * 0.82, -ry * 0.86, rx * 1.08, -ry * 0.38, rx, ry * 0.14);
+  ctx.bezierCurveTo(rx * 0.96, ry * 0.78, rx * 0.38, ry * 1.08, -rx * 0.16, ry * 0.72);
+  ctx.bezierCurveTo(-rx * 0.58, ry * 0.42, -rx * 0.98, ry * 0.52, -rx, -ry * 0.06);
+  ctx.closePath();
+}
+
+function withBeanFrame(ctx, bean, lift, draw) {
   ctx.save();
   ctx.translate(bean.x, bean.y - lift);
   ctx.rotate(bean.rotation);
-  ctx.shadowColor = "rgba(40, 18, 8, 0.28)";
-  ctx.shadowBlur = 8;
-  ctx.shadowOffsetY = 4;
-  const fill = dark ? "#2a1d1a" : bean.color;
-  const gradient = ctx.createRadialGradient(-bean.rx * 0.35, -bean.ry * 0.45, 2, 0, 0, bean.rx);
-  gradient.addColorStop(0, shade(dark ? "#5a4038" : bean.color, 42));
-  gradient.addColorStop(0.45, fill);
-  gradient.addColorStop(1, shade(dark ? "#1a1210" : bean.color, -36));
-  ctx.fillStyle = gradient;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, bean.rx, bean.ry, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.shadowColor = "transparent";
-  ctx.fillStyle = "rgba(255,255,255,0.55)";
-  ctx.beginPath();
-  ctx.ellipse(-bean.rx * 0.32, -bean.ry * 0.38, bean.rx * 0.28, bean.ry * 0.18, -0.4, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = "rgba(40, 16, 8, 0.22)";
-  ctx.lineWidth = Math.max(1, bean.radius * 0.08);
-  ctx.stroke();
+  ctx.transform(1, 0, bean.bend || 0, 1, 0, 0);
+  draw();
   ctx.restore();
 }
 
-function drawBowlBack(ctx, bowl) {
-  ctx.save();
-  ctx.fillStyle = "rgba(42, 22, 12, 0.2)";
-  ctx.beginPath();
-  ctx.ellipse(bowl.cx, bowl.cy + bowl.ry * 1.02, bowl.rx * 0.96, bowl.ry * 0.22, 0, 0, Math.PI * 2);
-  ctx.fill();
+function drawBean(ctx, bean, { lift = 0, dark = false } = {}) {
+  const color = dark ? "#2b1c18" : bean.color;
+  const rx = bean.rx;
+  const ry = bean.ry;
 
-  const glass = ctx.createRadialGradient(
-    bowl.cx - bowl.rx * 0.2,
-    bowl.cy - bowl.ry * 0.35,
-    12,
-    bowl.cx,
-    bowl.cy,
-    bowl.rx,
-  );
-  glass.addColorStop(0, "rgba(255,255,255,0.42)");
-  glass.addColorStop(0.45, "rgba(196, 224, 232, 0.2)");
-  glass.addColorStop(1, "rgba(92, 122, 132, 0.16)");
-  ctx.fillStyle = glass;
-  ctx.beginPath();
-  ctx.ellipse(bowl.cx, bowl.cy, bowl.rx, bowl.ry, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
+  withBeanFrame(ctx, bean, lift, () => {
+    ctx.fillStyle = "rgba(48, 22, 10, 0.14)";
+    ctx.translate(ry * 0.06, ry * 0.18);
+    jellybeanPath(ctx, rx * 0.96, ry * 0.92);
+    ctx.fill();
+  });
+
+  withBeanFrame(ctx, bean, lift, () => {
+    jellybeanPath(ctx, rx, ry);
+    ctx.save();
+    ctx.clip();
+
+    const shell = ctx.createLinearGradient(-rx, -ry, rx * 0.2, ry);
+    shell.addColorStop(0, mix(color, "#ffffff", 0.48, 0.7));
+    shell.addColorStop(0.35, mix(color, "#ffffff", 0.08, 0.78));
+    shell.addColorStop(0.7, mix(color, color, 0, 0.82));
+    shell.addColorStop(1, mix(color, "#3a120c", 0.22, 0.74));
+    ctx.fillStyle = shell;
+    ctx.fillRect(-rx - 2, -ry - 2, rx * 2 + 4, ry * 2 + 4);
+
+    const jelly = ctx.createRadialGradient(-rx * 0.08, -ry * 0.08, ry * 0.08, rx * 0.05, ry * 0.05, rx * 0.95);
+    jelly.addColorStop(0, mix(color, "#ffffff", 0.42, 0.28));
+    jelly.addColorStop(0.45, mix(color, color, 0, 0.08));
+    jelly.addColorStop(1, mix(color, "#140806", 0.18, 0.16));
+    ctx.fillStyle = jelly;
+    ctx.fillRect(-rx - 2, -ry - 2, rx * 2 + 4, ry * 2 + 4);
+
+    const gloss = bean.gloss ?? 0.65;
+    ctx.fillStyle = `rgba(255,255,255,${0.16 + gloss * 0.16})`;
+    ctx.beginPath();
+    ctx.ellipse(-rx * 0.12, -ry * 0.32, rx * 0.42, ry * 0.28, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = `rgba(255,255,255,${0.28 + gloss * 0.2})`;
+    ctx.beginPath();
+    ctx.ellipse(-rx * 0.22, -ry * 0.42, rx * 0.18, ry * 0.1, -0.15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.strokeStyle = mix(color, "#fff8ee", 0.4, 0.35);
+    ctx.lineWidth = Math.max(0.7, ry * 0.07);
+    jellybeanPath(ctx, rx, ry);
+    ctx.stroke();
+  });
 }
 
-function drawBowlRim(ctx, bowl) {
+function drawGround(ctx, g) {
   ctx.save();
-  ctx.strokeStyle = "rgba(255,255,255,0.55)";
-  ctx.lineWidth = Math.max(3, bowl.rx * 0.028);
+  ctx.fillStyle = "rgba(72, 38, 14, 0.18)";
   ctx.beginPath();
-  ctx.ellipse(bowl.cx, bowl.cy, bowl.rx, bowl.ry, 0, 0.12, Math.PI - 0.12);
-  ctx.stroke();
-  ctx.strokeStyle = "rgba(70, 90, 100, 0.35)";
-  ctx.lineWidth = Math.max(2, bowl.rx * 0.018);
+  ctx.ellipse(g.cx, g.baseY + g.baseRy * 1.2, g.baseRx * 1.12, g.baseRy * 1.45, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const plate = ctx.createRadialGradient(g.cx, g.baseY, g.baseRx * 0.12, g.cx, g.baseY + 8, g.baseRx * 1.25);
+  plate.addColorStop(0, "rgba(214, 176, 122, 0.4)");
+  plate.addColorStop(0.55, "rgba(176, 128, 74, 0.16)");
+  plate.addColorStop(1, "rgba(176, 128, 74, 0)");
+  ctx.fillStyle = plate;
   ctx.beginPath();
-  ctx.ellipse(bowl.cx, bowl.cy, bowl.rx, bowl.ry, 0, Math.PI + 0.15, Math.PI * 2 - 0.15);
-  ctx.stroke();
+  ctx.ellipse(g.cx, g.baseY + 12, g.baseRx * 1.2, g.baseRy * 1.5, 0, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
 }
 
 export function drawScene(ctx, pile, { hoverId = null, hiddenId = null, poisonId = null } = {}) {
   const { bowl, beans } = pile;
   ctx.clearRect(0, 0, bowl.width, bowl.height);
-  drawBowlBack(ctx, bowl);
-  ctx.save();
-  ctx.beginPath();
-  ctx.ellipse(bowl.cx, bowl.cy, bowl.rx * 0.985, bowl.ry * 0.985, 0, 0, Math.PI * 2);
-  ctx.clip();
+  drawGround(ctx, bowl);
   for (const bean of beans) {
     if (bean.id === hiddenId || bean.id === hoverId) continue;
     drawBean(ctx, bean, { dark: bean.id === poisonId });
   }
-  ctx.restore();
-  drawBowlRim(ctx, bowl);
   const hover = beans.find((bean) => bean.id === hoverId);
   if (hover && hover.id !== hiddenId) {
-    drawBean(ctx, hover, { lift: Math.min(10, hover.radius * 0.45), dark: hover.id === poisonId });
+    drawBean(ctx, hover, { lift: Math.min(12, hover.radius * 0.5), dark: hover.id === poisonId });
   }
 }

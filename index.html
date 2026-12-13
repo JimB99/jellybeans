@@ -41,7 +41,7 @@
             width="800"
             height="560"
             role="img"
-            aria-label="Bowl of jellybeans. Click a bean to eat it."
+            aria-label="Mountain of jellybeans. Click a bean to eat it."
           ></canvas>
         </div>
         <p class="count-line" id="count-line" hidden></p>
@@ -56,15 +56,18 @@
         <h2>Settings</h2>
         <label>
           Jellybeans
-          <input id="bean-count" type="number" min="1" max="1000000" inputmode="numeric" required />
+          <input id="bean-count" type="text" inputmode="numeric" autocomplete="off" required />
         </label>
         <label>
-          Pay per bean (euros)
-          <input id="pay" type="number" min="1" max="1000000000" inputmode="numeric" required />
+          Pay per bean
+          <span class="field">
+            <input id="pay" type="text" inputmode="numeric" autocomplete="off" required />
+            <span class="suffix">€</span>
+          </span>
         </label>
         <p class="warn" id="reset-warning" hidden></p>
         <div class="actions">
-          <button type="submit" class="primary" id="apply-settings">Pour a new bowl</button>
+          <button type="submit" class="primary" id="apply-settings">Pour a new pile</button>
           <button type="button" class="ghost" id="reset-defaults">Reset to defaults</button>
           <button type="button" class="ghost" id="close-settings">Close</button>
         </div>
@@ -77,18 +80,37 @@
         <p id="confirm-text"></p>
         <div class="actions">
           <button type="button" class="primary" id="confirm-ok">Reset score and pour</button>
-          <button type="button" class="ghost" id="confirm-cancel">Keep this bowl</button>
+          <button type="button" class="ghost" id="confirm-cancel">Keep this pile</button>
         </div>
       </div>
     </dialog>
 
-    <dialog class="sheet" id="end-dialog">
+    <dialog class="sheet" id="end-dialog" tabindex="-1">
       <div class="panel end-panel">
         <h2 id="end-title"></h2>
+        <div class="skull" id="end-skull" hidden>
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <ellipse cx="32" cy="26" rx="20" ry="18" fill="#f4efe6" />
+            <ellipse cx="32" cy="28" rx="16" ry="15" fill="#efe6d8" />
+            <ellipse cx="24" cy="25" rx="5.5" ry="6.5" fill="#1c140e" />
+            <ellipse cx="40" cy="25" rx="5.5" ry="6.5" fill="#1c140e" />
+            <ellipse cx="22.8" cy="23.6" rx="1.7" ry="2" fill="#fff8ef" />
+            <ellipse cx="38.8" cy="23.6" rx="1.7" ry="2" fill="#fff8ef" />
+            <path d="M32 31.5 L36.5 41.5 H27.5 Z" fill="#1c140e" />
+            <rect x="22" y="42" width="20" height="8" rx="3" fill="#f4efe6" />
+            <path d="M26 42 v8 M32 42 v8 M38 42 v8" stroke="#1c140e" stroke-width="1.8" />
+            <path
+              d="M12 48 L20 42 M12 42 L20 48 M44 42 L52 48 M44 48 L52 42"
+              stroke="#c4333c"
+              stroke-width="3.2"
+              stroke-linecap="round"
+            />
+          </svg>
+        </div>
         <p class="end-money" id="end-money"></p>
         <p id="end-detail"></p>
         <div class="actions">
-          <button type="button" class="primary" id="pour-again">Pour another</button>
+          <button type="button" class="primary" id="pour-again">Try again</button>
         </div>
       </div>
     </dialog>

@@ -4,6 +4,7 @@ import {
   createRound,
   eat,
   formatBest,
+  formatGrouped,
   formatMoney,
   formatOdds,
   parseBeanCount,
@@ -46,6 +47,7 @@ const els = {
   confirmCancel: document.getElementById("confirm-cancel"),
   confirmOk: document.getElementById("confirm-ok"),
   endDialog: document.getElementById("end-dialog"),
+  endSkull: document.getElementById("end-skull"),
   endTitle: document.getElementById("end-title"),
   endMoney: document.getElementById("end-money"),
   endDetail: document.getElementById("end-detail"),
@@ -59,7 +61,6 @@ let pile = null;
 let ctx = null;
 let hoverId = null;
 let poisonId = null;
-let eating = false;
 let pendingSettings = null;
 
 function reducedMotion() {
@@ -89,7 +90,7 @@ function canvasPoint(event) {
 
 function draw() {
   if (!ctx || !pile) return;
-  const canGrab = round.status === "playing" && !eating && hoverId != null;
+  const canGrab = round.status === "playing" && hoverId != null;
   els.canvas.style.cursor = canGrab ? "pointer" : "default";
   els.stage.classList.toggle("is-dead", round.status === "dead");
   drawScene(ctx, pile, { hoverId, poisonId });
@@ -109,7 +110,7 @@ function renderHud() {
   els.walkAway.textContent = `Walk away with ${formatMoney(round.total)}`;
   if (round.beanCount > 200) {
     els.countLine.hidden = false;
-    els.countLine.textContent = `${round.remaining.toLocaleString("en-US")} in the bowl`;
+    els.countLine.textContent = `${formatGrouped(round.remaining)} in the pile`;
   } else {
     els.countLine.hidden = true;
   }
@@ -125,7 +126,6 @@ function pour() {
   });
   hoverId = null;
   poisonId = null;
-  eating = false;
   els.endDialog.close();
   renderHud();
   draw();
@@ -150,31 +150,17 @@ function flyPayout(bean, event, { poison = false } = {}) {
       { left: `${startX}px`, top: `${startY}px`, opacity: 1, transform: "translate(-50%, -50%) scale(1)" },
       { left: `${endX}px`, top: `${endY}px`, opacity: 0, transform: "translate(-50%, -50%) scale(0.35)" },
     ],
-    { duration: 560, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "forwards" },
+      { duration: 220, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "forwards" },
   );
   return animation.finished.finally(() => chip.remove());
 }
 
-function nudgeTowardGap(hole) {
-  pile = {
-    ...pile,
-    beans: [...pile.beans]
-      .map((bean) => {
-        const dx = hole.x - bean.x;
-        const dy = hole.y - bean.y;
-        const dist = Math.hypot(dx, dy);
-        const reach = bean.radius * 7;
-        if (dist === 0 || dist > reach) return bean;
-        const w = 0.18 * (1 - dist / reach);
-        return { ...bean, x: bean.x + dx * w, y: bean.y + dy * w };
-      })
-      .sort((a, b) => a.y - b.y || a.x - b.x || a.id - b.id),
-  };
-}
-
 function showEnd(kind, { newBest = false } = {}) {
   const beans = `${round.eaten.toLocaleString("en-US")} ${round.eaten === 1 ? "jellybean" : "jellybeans"}`;
-  if (kind === "dead") {
+  const died = kind === "dead";
+  els.endSkull.hidden = !died;
+  els.endDialog.classList.toggle("is-death", died);
+  if (died) {
     els.endTitle.textContent = "That one was poison.";
     els.endDetail.textContent = `${beans}. Dying does not set a best.`;
   } else {
@@ -185,14 +171,19 @@ function showEnd(kind, { newBest = false } = {}) {
   }
   els.endMoney.textContent = formatMoney(round.total);
   els.endDialog.showModal();
+  const revealSkull = () => {
+    els.endDialog.scrollTop = 0;
+    if (!els.endSkull.hidden) {
+      els.endSkull.scrollIntoView({ block: "center", inline: "nearest" });
+    }
+  };
+  revealSkull();
+  requestAnimationFrame(revealSkull);
 }
 
-async function eatBean(bean, event) {
-  if (round.status !== "playing" || eating) return;
-  eating = true;
+function eatBean(bean, event) {
+  if (round.status !== "playing") return;
   hoverId = null;
-  const hole = { x: bean.x, y: bean.y };
-  const shownTotal = round.total;
   round = eat(round);
   const died = round.status === "dead";
   if (died) poisonId = bean.id;
@@ -201,18 +192,14 @@ async function eatBean(bean, event) {
   if (pile.beans.length < visible) {
     pile = addBeanToMound(pile);
   }
-  nudgeTowardGap(hole);
-  els.money.textContent = formatMoney(shownTotal);
-  draw();
-  if (!reducedMotion()) {
-    await flyPayout(bean, event, { poison: died });
-  }
   renderHud();
   draw();
+  if (!reducedMotion()) {
+    flyPayout(bean, event, { poison: died });
+  }
   if (died) {
     showEnd("dead");
   }
-  eating = false;
 }
 
 function onWalkAway() {
@@ -227,9 +214,33 @@ function onWalkAway() {
   showEnd("walkedAway", { newBest });
 }
 
+function formatEditableNumber(el) {
+  const caret = el.selectionStart ?? el.value.length;
+  const digitsBefore = el.value.slice(0, caret).replace(/\D/g, "").length;
+  const digits = el.value.replace(/\D/g, "");
+  if (!digits) {
+    el.value = "";
+    return;
+  }
+  const formatted = formatGrouped(Number(digits));
+  el.value = formatted;
+  let seen = 0;
+  let pos = formatted.length;
+  for (let i = 0; i < formatted.length; i += 1) {
+    if (/\d/.test(formatted[i])) {
+      seen += 1;
+      if (seen >= digitsBefore) {
+        pos = i + 1;
+        break;
+      }
+    }
+  }
+  el.setSelectionRange(pos, pos);
+}
+
 function fillSettingsFields() {
-  els.beanCount.value = String(settings.beanCount);
-  els.pay.value = String(settings.pay);
+  els.beanCount.value = formatGrouped(settings.beanCount);
+  els.pay.value = formatGrouped(settings.pay);
   refreshSettingsHint();
 }
 
@@ -251,8 +262,8 @@ function readSettingsFields() {
     els.warn.textContent = "Enter a whole number for both fields.";
     return null;
   }
-  els.beanCount.value = String(beanCount);
-  els.pay.value = String(pay);
+  els.beanCount.value = formatGrouped(beanCount);
+  els.pay.value = formatGrouped(pay);
   return { beanCount, pay };
 }
 
@@ -273,7 +284,7 @@ function applySettings(next, { confirmed = false } = {}) {
 }
 
 els.canvas.addEventListener("pointermove", (event) => {
-  if (!pile || round.status !== "playing" || eating) return;
+  if (!pile || round.status !== "playing") return;
   const point = canvasPoint(event);
   const hit = hitTest(pile.beans, point.x, point.y);
   const next = hit?.id ?? null;
@@ -290,7 +301,7 @@ els.canvas.addEventListener("pointerleave", () => {
 });
 
 els.canvas.addEventListener("pointerdown", (event) => {
-  if (!pile || round.status !== "playing" || eating) return;
+  if (!pile || round.status !== "playing") return;
   const point = canvasPoint(event);
   const bean = hitTest(pile.beans, point.x, point.y);
   if (!bean) return;
@@ -304,15 +315,27 @@ els.openSettings.addEventListener("click", () => {
   els.settingsDialog.showModal();
 });
 els.closeSettings.addEventListener("click", () => els.settingsDialog.close());
-els.beanCount.addEventListener("input", refreshSettingsHint);
+els.beanCount.addEventListener("input", () => {
+  formatEditableNumber(els.beanCount);
+  refreshSettingsHint();
+});
+els.pay.addEventListener("input", () => formatEditableNumber(els.pay));
+els.beanCount.addEventListener("blur", () => {
+  const beanCount = parseBeanCount(els.beanCount.value);
+  if (beanCount != null) els.beanCount.value = formatGrouped(beanCount);
+});
+els.pay.addEventListener("blur", () => {
+  const pay = parsePay(els.pay.value);
+  if (pay != null) els.pay.value = formatGrouped(pay);
+});
 els.settingsForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const next = readSettingsFields();
   if (next) applySettings(next);
 });
 els.defaults.addEventListener("click", () => {
-  els.beanCount.value = String(DEFAULT_BEAN_COUNT);
-  els.pay.value = String(DEFAULT_PAY);
+  els.beanCount.value = formatGrouped(DEFAULT_BEAN_COUNT);
+  els.pay.value = formatGrouped(DEFAULT_PAY);
   refreshSettingsHint();
   applySettings({ beanCount: DEFAULT_BEAN_COUNT, pay: DEFAULT_PAY });
 });

@@ -7,12 +7,16 @@ export const MAX_PAY = 1_000_000_000;
 export const MOUND_THRESHOLD = 200;
 export const MOUND_VISIBLE = 150;
 
+export function formatGrouped(amount) {
+  return Math.trunc(amount).toLocaleString("en-US");
+}
+
 export function formatMoney(amount) {
-  return `${Math.trunc(amount).toLocaleString("en-US")}€`;
+  return `${formatGrouped(amount)}€`;
 }
 
 export function formatOdds(remaining) {
-  return `1 in ${remaining}`;
+  return `1 in ${formatGrouped(remaining)}`;
 }
 
 export function formatBest(best) {

@@ -143,10 +143,12 @@ canvas {
 }
 
 .fly-bean {
-  width: 22px;
+  width: 26px;
   height: 16px;
-  border-radius: 999px;
-  box-shadow: inset -3px -3px 0 rgba(0, 0, 0, 0.12), inset 3px 3px 0 rgba(255, 255, 255, 0.35);
+  border-radius: 58% 42% 55% 45% / 48% 52% 48% 52%;
+  opacity: 0.82;
+  transform: rotate(-22deg);
+  box-shadow: inset -3px -2px 0 rgba(0, 0, 0, 0.12), inset 5px 4px 0 rgba(255, 255, 255, 0.38);
 }
 
 .fly-pay {
@@ -238,10 +240,24 @@ dialog::backdrop {
 
 .panel input {
   font: inherit;
+  font-variant-numeric: tabular-nums;
   padding: 12px 14px;
   border-radius: 14px;
   border: 1px solid rgba(80, 50, 30, 0.18);
   background: #fffaf3;
+  width: 100%;
+}
+
+.field {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.suffix {
+  color: var(--muted);
+  font-weight: 800;
 }
 
 .warn {
@@ -258,6 +274,27 @@ dialog::backdrop {
 
 .end-panel {
   text-align: center;
+}
+
+.skull {
+  width: min(48vw, 220px);
+  margin: 0 auto 8px;
+  line-height: 0;
+  filter: drop-shadow(0 12px 18px rgba(40, 16, 8, 0.28));
+}
+
+.skull svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.sheet.is-death {
+  width: min(460px, calc(100% - 24px));
+}
+
+.sheet.is-death .end-panel {
+  gap: 10px;
 }
 
 .end-money {
