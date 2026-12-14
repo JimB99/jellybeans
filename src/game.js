@@ -29,6 +29,10 @@ export function visibleMoundSize({ remaining, beanCount }) {
   return Math.min(remaining, cap);
 }
 
+export function formatEatenHint({ eaten, beanCount }) {
+  return `${formatGrouped(eaten)} of ${formatGrouped(beanCount)} eaten`;
+}
+
 export function createRound({
   beanCount = DEFAULT_BEAN_COUNT,
   pay = DEFAULT_PAY,

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-  addBeanToMound,
+  MAX_DRAW,
   createPile,
   hitTest,
-  inMound,
+  inBowl,
   pointInBean,
   removeBean,
 } from "./bowl.js";
@@ -17,9 +17,9 @@ function seeded(seed) {
 }
 
 describe("createPile", () => {
-  it("packs the requested number of beans", () => {
-    const pile = createPile({ count: 100, width: 720, height: 520, random: seeded(1) });
-    assert.equal(pile.beans.length, 100);
+  it("draws every bean for a typical bowl", () => {
+    const pile = createPile({ count: 840, width: 720, height: 520, random: seeded(1) });
+    assert.equal(pile.beans.length, 840);
   });
 
   it("packs a single bean", () => {
@@ -28,25 +28,43 @@ describe("createPile", () => {
     assert.ok(pile.beans[0].radius > 0);
   });
 
-  it("keeps beans inside the mountain", () => {
+  it("keeps beans inside the bowl", () => {
     const pile = createPile({ count: 150, width: 800, height: 560, random: seeded(3) });
     for (const bean of pile.beans) {
-      assert.ok(inMound(pile.bowl, bean.x, bean.y), `bean ${bean.id} outside mountain`);
+      assert.ok(inBowl(pile.bowl, bean.x, bean.y), `bean ${bean.id} outside bowl`);
     }
   });
 
-  it("is wider at the base than at the peak", () => {
-    const pile = createPile({ count: 100, width: 720, height: 520, random: seeded(9) });
-    const ys = pile.beans.map((bean) => bean.y);
-    const minY = Math.min(...ys);
-    const maxY = Math.max(...ys);
-    const span = maxY - minY;
-    assert.ok(span > 520 * 0.36, span);
-    const top = pile.beans.filter((bean) => bean.y <= minY + span * 0.28);
-    const bottom = pile.beans.filter((bean) => bean.y >= maxY - span * 0.22);
-    const widthOf = (beans) => Math.max(...beans.map((bean) => bean.x)) - Math.min(...beans.map((bean) => bean.x));
-    assert.ok(bottom.length > 0 && top.length > 0);
-    assert.ok(widthOf(bottom) > widthOf(top) * 1.25);
+  it("keeps bean size similar for small and large piles", () => {
+    const small = createPile({ count: 8, width: 720, height: 520, random: seeded(21) });
+    const large = createPile({ count: 80, width: 720, height: 520, random: seeded(22) });
+    const mean = (pile) => pile.beans.reduce((sum, bean) => sum + bean.radius, 0) / pile.beans.length;
+    const ratio = mean(small) / mean(large);
+    assert.ok(ratio > 0.7 && ratio < 1.65, ratio);
+  });
+
+  it("clusters few beans in a smaller patch than a full bowl", () => {
+    const small = createPile({ count: 8, width: 720, height: 520, random: seeded(23) });
+    const large = createPile({ count: 80, width: 720, height: 520, random: seeded(24) });
+    const widthOf = (pile) => {
+      const xs = pile.beans.map((bean) => bean.x);
+      return Math.max(...xs) - Math.min(...xs);
+    };
+    assert.ok(widthOf(small) < widthOf(large) * 0.72, `${widthOf(small)} vs ${widthOf(large)}`);
+  });
+
+  it("scatters beans instead of lining them up in rings", () => {
+    const pile = createPile({ count: 80, width: 720, height: 520, random: seeded(25) });
+    const { cx, cy } = pile.bowl;
+    const radii = new Set(
+      pile.beans.map((bean) => Math.round(Math.hypot(bean.x - cx, bean.y - cy) / 8)),
+    );
+    assert.ok(radii.size >= 8, `only ${radii.size} radius buckets`);
+  });
+
+  it("caps only extreme bowls", () => {
+    const pile = createPile({ count: 100_000, width: 800, height: 560, random: seeded(26) });
+    assert.equal(pile.beans.length, MAX_DRAW);
   });
 });
 
@@ -67,11 +85,12 @@ describe("jellybean silhouette", () => {
 });
 
 describe("hitTest", () => {
-  it("returns the frontmost bean at a point", () => {
-    const pile = createPile({ count: 40, width: 600, height: 480, random: seeded(4) });
-    const front = pile.beans.reduce((a, b) => (a.y >= b.y ? a : b));
-    const hit = hitTest(pile.beans, front.x, front.y);
-    assert.equal(hit.id, front.id);
+  it("returns only the topmost bean at a point", () => {
+    const beans = [
+      { id: 1, x: 100, y: 80, z: 0.1, rotation: 0, bend: 0, rx: 20, ry: 10 },
+      { id: 2, x: 100, y: 80, z: 0.9, rotation: 0, bend: 0, rx: 20, ry: 10 },
+    ];
+    assert.equal(hitTest(beans, 100, 80).id, 2);
   });
 
   it("misses empty space", () => {
@@ -80,22 +99,13 @@ describe("hitTest", () => {
   });
 });
 
-describe("removeBean and addBeanToMound", () => {
+describe("removeBean", () => {
   it("removes the clicked bean", () => {
     const pile = createPile({ count: 20, width: 500, height: 400, random: seeded(6) });
     const id = pile.beans[3].id;
     const next = removeBean(pile, id);
     assert.equal(next.beans.length, 19);
     assert.equal(next.beans.some((bean) => bean.id === id), false);
-  });
-
-  it("refills the mound back to the target count", () => {
-    let pile = createPile({ count: 150, width: 800, height: 560, random: seeded(7) });
-    const removed = pile.beans[10].id;
-    pile = removeBean(pile, removed);
-    pile = addBeanToMound(pile, { random: seeded(8) });
-    assert.equal(pile.beans.length, 150);
-    assert.equal(pile.beans.some((bean) => bean.id === removed), false);
   });
 
   it("leaves other beans in place when one is eaten", () => {
@@ -106,22 +116,6 @@ describe("removeBean and addBeanToMound", () => {
     assert.equal(next.beans.length, 39);
     for (const bean of next.beans) {
       const prev = before.get(bean.id);
-      assert.equal(bean.x, prev.x);
-      assert.equal(bean.y, prev.y);
-      assert.equal(bean.color, prev.color);
-    }
-  });
-
-  it("keeps existing beans when the mound is refilled", () => {
-    let pile = createPile({ count: 20, width: 500, height: 400, random: seeded(12) });
-    const before = new Map(pile.beans.map((bean) => [bean.id, { x: bean.x, y: bean.y, color: bean.color }]));
-    const removed = pile.beans[2].id;
-    pile = removeBean(pile, removed);
-    pile = addBeanToMound(pile, { random: seeded(13) });
-    assert.equal(pile.beans.length, 20);
-    for (const bean of pile.beans) {
-      const prev = before.get(bean.id);
-      if (!prev) continue;
       assert.equal(bean.x, prev.x);
       assert.equal(bean.y, prev.y);
       assert.equal(bean.color, prev.color);

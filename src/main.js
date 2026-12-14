@@ -5,17 +5,16 @@ import {
   eat,
   formatBest,
   formatGrouped,
+  formatEatenHint,
   formatMoney,
   formatOdds,
   parseBeanCount,
   parsePay,
   shouldWarnBeanCountReset,
   updateBest,
-  visibleMoundSize,
   walkAway,
 } from "./game.js";
 import {
-  addBeanToMound,
   createPile,
   drawScene,
   hitTest,
@@ -108,19 +107,15 @@ function renderHud() {
   els.best.textContent = best ? `Best ${formatBest(best)}` : "Best —";
   els.walkAway.disabled = round.status !== "playing" || round.eaten === 0;
   els.walkAway.textContent = `Walk away with ${formatMoney(round.total)}`;
-  if (round.beanCount > 200) {
-    els.countLine.hidden = false;
-    els.countLine.textContent = `${formatGrouped(round.remaining)} in the pile`;
-  } else {
-    els.countLine.hidden = true;
-  }
+  els.countLine.hidden = false;
+  els.countLine.textContent = formatEatenHint({ eaten: round.eaten, beanCount: round.beanCount });
 }
 
 function pour() {
   round = createRound({ beanCount: settings.beanCount, pay: settings.pay });
   const { width, height } = sizeCanvas();
   pile = createPile({
-    count: visibleMoundSize(round),
+    count: round.remaining,
     width,
     height,
   });
@@ -171,14 +166,7 @@ function showEnd(kind, { newBest = false } = {}) {
   }
   els.endMoney.textContent = formatMoney(round.total);
   els.endDialog.showModal();
-  const revealSkull = () => {
-    els.endDialog.scrollTop = 0;
-    if (!els.endSkull.hidden) {
-      els.endSkull.scrollIntoView({ block: "center", inline: "nearest" });
-    }
-  };
-  revealSkull();
-  requestAnimationFrame(revealSkull);
+  els.endDialog.scrollTop = 0;
 }
 
 function eatBean(bean, event) {
@@ -188,10 +176,6 @@ function eatBean(bean, event) {
   const died = round.status === "dead";
   if (died) poisonId = bean.id;
   pile = removeBean(pile, bean.id);
-  const visible = visibleMoundSize(round);
-  if (pile.beans.length < visible) {
-    pile = addBeanToMound(pile);
-  }
   renderHud();
   draw();
   if (!reducedMotion()) {

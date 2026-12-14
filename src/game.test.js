@@ -11,6 +11,7 @@ import {
   eat,
   formatBest,
   formatGrouped,
+  formatEatenHint,
   formatMoney,
   formatOdds,
   parseBeanCount,
@@ -88,6 +89,14 @@ describe("visibleMoundSize", () => {
     assert.equal(visibleMoundSize({ remaining: 150, beanCount: 1000 }), 150);
     assert.equal(visibleMoundSize({ remaining: 149, beanCount: 1000 }), 149);
     assert.equal(visibleMoundSize({ remaining: 1, beanCount: 1000 }), 1);
+  });
+});
+
+describe("formatEatenHint", () => {
+  it("shows eaten out of the whole bowl", () => {
+    assert.equal(formatEatenHint({ eaten: 0, beanCount: 840 }), "0 of 840 eaten");
+    assert.equal(formatEatenHint({ eaten: 12, beanCount: 840 }), "12 of 840 eaten");
+    assert.equal(formatEatenHint({ eaten: 210, beanCount: 10000 }), "210 of 10,000 eaten");
   });
 });
 
